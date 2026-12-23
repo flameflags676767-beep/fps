@@ -4,8 +4,19 @@ canvas{display:block}#hud>div{position:fixed;pointer-events:none;text-shadow:0 1
 #cross{top:50%;left:50%;transform:translate(-50%,-50%);font-size:26px}#cross.hit{color:#ff8a2a;font-size:36px}
 #feed{right:16px;top:56px;text-align:right}#hp{left:24px;bottom:20px;font-size:36px;font-weight:800}
 #ammo{right:24px;bottom:20px;font-size:28px;font-weight:800;text-align:right}
-#menu{position:fixed;inset:0;overflow:auto;padding:6vh 8vw;background:#27343df2;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
-h1{margin:0;font-size:clamp(36px,7vw,80px);border-bottom:8px solid #ff8a2a}
-label{display:grid;gap:4px;width:min(360px,100%)}select,button{font:inherit;padding:10px;border:0;border-radius:2px}
-button{background:#ff8a2a;color:#1b242b;font-weight:800;width:min(360px,100%);cursor:pointer}button[hidden]{display:none}small{max-width:60ch;line-height:1.7}
-#room{left:16px;top:16px;font-weight:700}input{font:inherit;padding:10px;border:0}
+#room{left:16px;top:16px;font-weight:700}
+#menu{position:fixed;inset:0;overflow:auto;padding:4vh 5vw;display:flex;flex-direction:column;gap:22px;background:radial-gradient(ellipse at 50% 25%,#274563,#0b1522 70%)}
+#menu>*{flex-shrink:0}header{display:flex;justify-content:space-between;align-items:end;border-bottom:3px solid #ffb02e;padding-bottom:8px}
+h1{margin:0;font:clamp(40px,6vw,88px)/1 "Black Han Sans",sans-serif;text-shadow:5px 5px 0 #b4530a}h2{margin:0;font-size:20px}p{margin:0;color:#ffd58a}
+#coins{font-size:28px;color:#ffb02e}main{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5vw;align-items:center}
+section{display:flex;flex-direction:column;gap:16px}label{display:grid;gap:6px}.gap{margin-top:24px}
+select,input,button{font:inherit;color:inherit;padding:12px;background:#16283b;border:1px solid #47688a;min-width:0}
+button{cursor:pointer;font-weight:700}button:hover,button.on{border-color:#ffb02e;box-shadow:0 0 14px #ffb02e66}button:focus-visible{outline:3px solid #fff}button[hidden]{display:none}
+.go{background:#ffb02e;color:#141c26;font-size:22px;padding:18px;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+#preview{width:100%;aspect-ratio:2}#armory{text-align:center}#stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px}
+#stats div{display:flex;gap:10px;white-space:nowrap}i{flex:1;height:8px;align-self:center;background:#0006}u{display:block;height:100%;background:#ffb02e}
+nav{display:flex;flex-wrap:wrap;gap:10px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.cards button{display:grid;gap:8px;text-align:left;padding:18px}.cards span{color:#ffb02e}small{line-height:1.8;opacity:.8}
+@media(max-width:850px){main{grid-template-columns:1fr}}
+#hurt{inset:0;opacity:0;box-shadow:inset 0 0 160px 50px #d0121f}#banner{top:62%;width:100%;text-align:center;font:36px "Black Han Sans",sans-serif;color:#ffb02e;opacity:0}
+#radar{position:fixed;left:16px;top:50px;border-radius:50%;background:#0b1522cc;border:2px solid #47688a;pointer-events:none}
