@@ -47,8 +47,7 @@ const blocked=(x,z,y=0)=>boxes.some(b=>y<b.h&&Math.abs(x-b.x)<b.w+.4&&Math.abs(z
 function move(p,dx,dz){if(!blocked(p.x+dx,p.z,p.y))p.x+=dx;if(!blocked(p.x,p.z+dz,p.y))p.z+=dz}
 function spawn(p){let x,z;do{x=Math.random()*60-30;z=mode==='ffa'?Math.random()*60-30:(p.team?-1:1)*(24+Math.random()*7)}while(blocked(x,z));Object.assign(p,{x,z,y:0,vy:0,hp:100,dead:0,goal:null});p.sp++;p.mesh.visible=p!==me;p.mesh.position.set(x,0,z)}
 function person(i){const team=mode==='ffa'?i:i<5?0:1,p={i,team,name:i?`봇${i}`:'나',k:0,d:0,cd:1,sp:0,last:0,shot:0,w:W[[0,10,24,35,1,11,30][i%7]]};
- p.mesh=new THREE.Group();const c=mat(team===0?0x2f8cff:0xff7a1a,tex),skin=mat(0xc99a78);
- [[.28,.75,.3,-.18,.38,0,dark],[.28,.75,.3,.18,.38,0,dark],[.75,.7,.42,0,1.1,0,c],[.5,.4,.12,0,1.15,.25,dark],[.18,.65,.22,-.48,1.1,0,c],[.18,.65,.22,.48,1.1,0,c],[.12,.14,.85,.28,1.12,.45,dark],[.36,.36,.36,0,1.66,0,skin],[.42,.18,.42,0,1.86,0,c]].forEach((a,n)=>{const o=part(p.mesh,...a);o.userData={p,head:n>6}});
+ p.mesh=soldier(p,team);
  scene.add(p.mesh);spawn(p);return p}
 
 let ac;function sound(freq,len=.1,vol=.15){ac=ac||new AudioContext();const b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.frequency.value=freq;g.gain.value=vol;s.connect(f).connect(g).connect(ac.destination);s.start()}
@@ -57,21 +56,21 @@ function hurt(v,dmg,by){if(v.dead||!playing)return;v.hp-=dmg;if(v===me)sound(300
  v.dead=mode==='sd'?1e9:3;v.d++;by.k++;if(v.mesh)v.mesh.visible=false;feed(`${by.name} ▸ ${v.name}`);
  if(mode==='tdm'&&++scores[by.team]>=30)end(by.team);
  if(mode==='ffa'&&by.k>=20)end(by.team)}
-function end(team){all({t:'end',team});const win=me.team===team;if(win){save.coins+=500;store()}playing=false;document.exitPointerLock();showMenu(`${win?'승리':'패배'}! 내 기록 ${me.k}킬 ${me.d}데스`)}
+function end(team){all({t:'end',team});const win=me.team===team;if(win)save.coins+=500;if(rankedNow){const d=(win?25:-15)+Math.min(15,me.k);save.rp=Math.max(0,save.rp+d);setTimeout(()=>$('result').textContent+=`  랭크 ${d>0?'+':''}${d} RP (${tier()})`)}store();playing=false;document.exitPointerLock();showMenu(`${win?'승리':'패배'}! 내 기록 ${me.k}킬 ${me.d}데스`)}
 function showMenu(t){$('start').textContent=!peer?'혼자 출격':playing?'대전 중':client()?'방장을 기다리는 중':'다시 하기';paused=true;firing=ads=false;for(const k in keys)keys[k]=false;$('menu').style.display='flex';$('result').textContent=t;$('resume').hidden=!playing}
 function newRound(){people.forEach(spawn);bomb=null;prog=0;T=100;guns.forEach(g=>g.ammo=g.w.mag);reload=0}
 function roundEnd(t){scores[t]++;feed(t?'수비팀 라운드 승리':'공격팀 라운드 승리');if(scores[t]>=4)end(t);else newRound()}
 function equip(i){slot=i;reload=0;cool=.3;const w=guns[i].w;drawGun(gunMesh,w)}
 
 function start(id=0){mode=$('mode').value;build($('map').value);people=[];for(let i=0;i<10;i++)people.push(person(i));me=people[id];me.mesh.visible=false;
- guns=[W[save.gun],W[39]].map(w=>({w,ammo:w.mag}));equip(0);scores=[0,0];T=300;bomb=null;prog=0;yaw=0;pitch=0;$('feed').textContent='';
+ guns=[W[save.gun],W[39]].map(w=>({w,ammo:w.mag}));if(save.admin)[3,5].forEach(c=>{const w=W.find(x=>x.c===c);guns.push({w,ammo:w.mag})});rankedNow=$('ranked').checked;equip(0);scores=[0,0];T=300;bomb=null;prog=0;yaw=0;pitch=0;$('feed').textContent='';
  if(mode==='sd'&&!client())newRound();
  if(mode==='koth'){const r=new THREE.Mesh(new THREE.RingGeometry(4.6,5,40),new THREE.MeshBasicMaterial({color:0xffe14d}));r.rotation.x=-Math.PI/2;r.position.y=.03;scene.add(r)}
  playing=true;lastK=0;resume()}
 function resume(){$('menu').style.display='none';paused=false;sound(900,.05);ren.domElement.requestPointerLock()}
 $('start').onclick=()=>{if(!peer)start();else if(!client()&&!playing)rematch()};$('resume').onclick=resume;
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing)showMenu('일시정지')});
-onkeydown=e=>{if(paused)return;keys[e.code]=true;e.preventDefault();if(e.code==='Digit1')equip(0);if(e.code==='Digit2')equip(1);const g=guns[slot];if(e.code==='KeyR'&&!reload&&g.ammo<g.w.mag){reload=g.w.rel;sound(1500,.08)}};
+onkeydown=e=>{if(paused)return;keys[e.code]=true;e.preventDefault();if(e.code==='Digit1')equip(0);if(e.code==='Digit2')equip(1);if(e.code==='Digit3'&&guns[2])equip(2);if(e.code==='Digit4'&&guns[3])equip(3);const g=guns[slot];if(e.code==='KeyR'&&!reload&&g.ammo<g.w.mag){reload=g.w.rel;sound(1500,.08)}};
 onkeyup=e=>keys[e.code]=false;oncontextmenu=e=>e.preventDefault();
 onmousedown=e=>{if(!paused){if(e.button===0)firing=true;if(e.button===2)ads=true}};onmouseup=e=>{if(e.button===0)firing=false;if(e.button===2)ads=false};
 onmousemove=e=>{if(!paused){const s=.0022/(ads?guns[slot].w.zoom:1);yaw-=e.movementX*s;pitch=Math.max(-1.5,Math.min(1.5,pitch-e.movementY*s))}};
@@ -136,7 +135,7 @@ function fromGuest(c,m){const p=c.p;if(!p||!playing)return;
  if(m.t==='h'&&!p.dead){const w=W[m.w],now=performance.now();if(!w||!Array.isArray(m.hits)||now-p.shot<800/w.rate)return;p.shot=now;scene.updateMatrixWorld();
   m.hits.slice(0,w.pel).forEach(([i,head])=>{const v=people[i];if(v&&v.team!==p.team&&sees(p,v))hurt(v,w.dmg*(head?2:1)*(Math.hypot(v.x-p.x,v.z-p.z)>w.range?.5:1),p)})}}
 function fromHost(m){
- if(m.t==='start'){$('mode').value=m.mode;$('map').value=m.map;start(m.id);showMenu('접속 완료. 계속하기를 누르세요.')}
+ if(m.t==='start'){$('mode').value=m.mode;$('map').value=m.map;$('ranked').checked=m.ranked;start(m.id);showMenu('접속 완료. 계속하기를 누르세요.')}
  if(!playing)return;
  if(m.t==='f')feed(m.m);if(m.t==='x')tracer(m.a,m.b);if(m.t==='end')end(m.team);
  if(m.t==='s'){({T,scores,bomb,prog}=m);m.p.forEach((a,i)=>{const p=people[i],[x,y,z,r,hp,dead,k,d,name,sp]=a;
@@ -144,14 +143,15 @@ function fromHost(m){
   else{p.x=x;p.y=y;p.z=z;p.mesh.position.lerp(new THREE.Vector3(x,y,z),.6);p.mesh.rotation.y=r}
   Object.assign(p,{hp,dead,k,d,name,sp});p.mesh.visible=!dead&&p!==me})}}
 function status(t){$('result').textContent=t}
-$('host').onclick=()=>{if(peer)return;const code=String(100000+Math.random()*9e5|0);peer=new Peer('vantor-room-'+code);status('방 만드는 중');
- peer.on('open',()=>{start();me.name=nick();showMenu('방이 열렸습니다. 계속하기를 누르세요.');$('room').textContent=`방 번호 ${code}`});
- peer.on('error',()=>{status('방을 만들지 못했습니다. 새로고침 후 다시 시도하세요.')});
+$('enter').onclick=()=>{const code=$('code').value.trim();if(peer)return;if(!/^\d{1,6}$/.test(code))return status('방 번호를 숫자 1~6자리로 입력하세요.');
+ peer=new Peer('vantor-room-'+code);status('접속 중');
+ peer.on('open',()=>{start();me.name=nick();showMenu(`${code}번 방을 만들었습니다. 계속하기를 누르세요.`);$('room').textContent=`방 번호 ${code}`});
+ peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();joinRoom(code)}else status('연결하지 못했습니다. 새로고침 후 다시 시도하세요.')});
  peer.on('connection',c=>{c.on('data',m=>{if(m.t==='join'&&!c.p){const p=[5,1,6,2,7,3,8,4,9].map(i=>people[i]).find(p=>!p.conn);if(!p||!playing)return c.close();
-   c.p=p;p.conn=c;p.name=String(m.name).slice(0,10);p.last=performance.now();conns.push(c);spawn(p);send(c,{t:'start',mode,map:$('map').value,id:p.i});feed(`${p.name} 입장`)}else fromGuest(c,m)});
+   c.p=p;p.conn=c;p.name=String(m.name).slice(0,10);p.last=performance.now();conns.push(c);spawn(p);send(c,{t:'start',mode,map:$('map').value,ranked:rankedNow,id:p.i});feed(`${p.name} 입장`)}else fromGuest(c,m)});
   c.on('close',()=>{conns=conns.filter(x=>x!==c);if(c.p){feed(`${c.p.name} 퇴장`);c.p.conn=null;c.p.name=`봇${c.p.i}`}})})};
-$('join').onclick=()=>{if(peer)return;peer=new Peer();status('접속 중');
- peer.on('open',()=>{host=peer.connect('vantor-room-'+$('code').value.trim(),{reliable:true});host.on('open',()=>send(host,{t:'join',name:nick()}));host.on('data',fromHost);host.on('close',()=>{alert('방 연결이 끊겼습니다');location.reload()})});
+function joinRoom(code){peer=new Peer();
+ peer.on('open',()=>{host=peer.connect('vantor-room-'+code,{reliable:true});host.on('open',()=>send(host,{t:'join',name:nick()}));host.on('data',fromHost);host.on('close',()=>{alert('방 연결이 끊겼습니다');location.reload()})});
  peer.on('error',()=>{alert('방에 접속하지 못했습니다. 번호를 확인하세요.');location.reload()})};
 
 // ── 배경 장식 ──
@@ -179,9 +179,9 @@ function drawGun(g,w){g.clear();const k=SKINS[save.skin],body=mat(k[1],null,.8,.
  if(c===3||c===4){p(.07,.07,.3,0,.15,0,dark);p(.09,.09,.04,0,.15,-.17,ac2);p(.03,.05,.05,0,.1,0,body)}else{p(.025,.05,.02,0,.12,-L*.35,ac2);p(.07,.045,.03,0,.115,L*.3,dark)}
  if(c===7)[-.06,.06].forEach(x=>p(.02,.03,L+B*.7,x,.01,-.2,ac2))}
 // ── 저장·상점 ──
-let save={coins:1000,own:[0,10,39],skins:[0],gun:0,skin:0},lastK=0;
+let save={coins:1000,own:[0,10,39],skins:[0],gun:0,skin:0,rp:0,admin:false},lastK=0,rankedNow=false;
 try{Object.assign(save,JSON.parse(localStorage.getItem('vantor')||'{}'))}catch(e){}
-function store(){try{localStorage.setItem('vantor',JSON.stringify(save))}catch(e){}$('coins').textContent=save.coins.toLocaleString()+' VC'}
+function store(){try{localStorage.setItem('vantor',JSON.stringify(save))}catch(e){}$('coins').textContent=`${tier()} ${save.rp} RP, ${save.coins.toLocaleString()} VC`}
 const price=i=>[800,600,700,1200,1000,1500,300,2000][W[i].c]+W.filter((w,j)=>w.c===W[i].c&&j<i).length*150;
 let cat=0,view=save.gun;
 const pr=new THREE.WebGLRenderer({canvas:$('preview'),alpha:true,antialias:true}),ps=new THREE.Scene(),pc=new THREE.PerspectiveCamera(32,2,.1,20),pg=new THREE.Group();
@@ -202,7 +202,7 @@ let headAt=0,seenK=0,seenHp=100,streak=0,streakT=0,flashT=0,bannerT=0,walk=0,px=
 const radar=$('radar').getContext('2d');
 function tone(f,len){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}
 function rematch(){const guests=conns.map(c=>[c,c.p.i,c.p.name]);start();me.name=nick();
- guests.forEach(([c,i,name])=>{const p=people[i];c.p=p;Object.assign(p,{conn:c,name,last:performance.now()});send(c,{t:'start',mode,map:$('map').value,id:i})})}
+ guests.forEach(([c,i,name])=>{const p=people[i];c.p=p;Object.assign(p,{conn:c,name,last:performance.now()});send(c,{t:'start',mode,map:$('map').value,ranked:rankedNow,id:i})})}
 function juice(dt){
  if(!client()&&mode!=='sd')people.forEach(p=>{p.calm=p.hp<p.prev?0:(p.calm||0)+dt;if(!p.dead&&p.calm>5)p.hp=Math.min(100,p.hp+18*dt);p.prev=p.hp});
  if(me.hp<seenHp)flashT=.5;seenHp=me.hp;flashT=Math.max(0,flashT-dt);
@@ -265,3 +265,22 @@ if(THREE.EffectComposer&&THREE.UnrealBloomPass){composer=new THREE.EffectCompose
  composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.65,.4,.82))}
 addEventListener('resize',()=>composer&&composer.setSize(innerWidth,innerHeight));
 addEventListener('keydown',e=>{if(e.code==='KeyB'&&!paused)bloomOn=!bloomOn});
+
+// ── 랭크·관리자 ──
+function tier(){return ['브론즈','실버','골드','플래티넘','다이아','챌린저'][Math.min(5,save.rp/100|0)]}
+// 비밀번호는 해시로 비교 (소스를 고치면 우회할 수 있음)
+const hash=t=>[...t].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+$('admin').onclick=()=>{if(hash($('pw').value)!==3370812084)return void($('result').textContent='비밀번호가 틀렸습니다.');
+ Object.assign(save,{admin:true,coins:999999,own:W.map((w,i)=>i),skins:SKINS.map((k,i)=>i)});$('pw').value='';store();shop();$('result').textContent='관리자 모드: 모든 무기와 스킨 해제. 다음 판부터 3번 저격총, 4번 기관총.'};
+// ── 캐릭터 ──
+function soldier(p,team){const g=new THREE.Group(),cloth=mat(team===0?0x35567a:0x8a5a2e,tex),vest=mat(team===0?0x1d3550:0x553016,tex),skin=mat(0xc99a78),band=mat(team===0?0x2f9cff:0xff7a1a);
+ const add=(to,geo,x,y,z,m,head)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.userData={p,head};to.add(o);return o};
+ const cyl=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,12),box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),ball=r=>new THREE.SphereGeometry(r,16,12);
+ [-.17,.17].forEach(x=>{const leg=new THREE.Group();leg.position.set(x,.82,0);g.add(leg);add(leg,cyl(.14,.11,.4),0,-.2,0,cloth);add(leg,cyl(.11,.09,.36),0,-.56,0,cloth);add(leg,box(.2,.14,.32),0,-.75,.05,dark);add(leg,box(.16,.12,.1),0,-.4,.1,dark)});
+ add(g,cyl(.26,.23,.16),0,.86,0,dark);add(g,cyl(.3,.24,.6),0,1.2,0,cloth);add(g,box(.52,.42,.44),0,1.24,0,vest);
+ [-.16,0,.16].forEach(x=>add(g,box(.13,.16,.08),x,1.1,.25,dark));add(g,box(.4,.4,.18),0,1.24,-.3,dark);
+ [-.36,.36].forEach(x=>{add(g,ball(.14),x,1.42,0,band);add(g,cyl(.09,.08,.34),x,1.24,.04,cloth).rotation.x=-.4;const f=add(g,cyl(.075,.065,.36),x*.75,1.1,.26,cloth);f.rotation.set(-1.35,0,x>0?-.35:.35);add(g,ball(.075),x*.55,1.12,.43,skin)});
+ add(g,box(.1,.14,.7),.1,1.16,.5,dark);add(g,cyl(.025,.025,.35),.1,1.18,1,dark).rotation.x=1.57;add(g,box(.07,.2,.1),.1,1.03,.55,vest);
+ add(g,cyl(.08,.09,.12),0,1.55,0,skin,true);add(g,ball(.19),0,1.71,0,skin,true);
+ add(g,new THREE.SphereGeometry(.23,16,10,0,6.3,0,1.6),0,1.76,0,vest,true);add(g,box(.3,.08,.06),0,1.73,.18,mat(0x0a1a22,null,.9,.1),true);add(g,cyl(.235,.235,.04),0,1.77,0,band,true);
+ scene.add(g);return g}
